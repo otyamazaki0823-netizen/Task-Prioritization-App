@@ -1,0 +1,450 @@
+import React, { useState, useMemo } from 'react';
+import { 
+  ClipboardCheck, 
+  Download, 
+  ChevronRight, 
+  ChevronLeft, 
+  Plus, 
+  CheckCircle2, 
+  Info, 
+  LayoutGrid, 
+  Star, 
+  Activity,
+  ArrowRightCircle,
+  RotateCcw
+} from 'lucide-react';
+
+// カテゴリと項目の定義
+const CATEGORIES = [
+  { id: 'selfcare', name: 'セルフケア', icon: '🧼', color: 'bg-blue-50' },
+  { id: 'iadl', name: '家事・生活管理', icon: '🏠', color: 'bg-green-50' },
+  { id: 'work', name: '仕事・学習', icon: '💼', color: 'bg-orange-50' },
+  { id: 'leisure', name: '趣味・余暇', icon: '🎨', color: 'bg-purple-50' },
+  { id: 'social', name: '対人交流・社会活動', icon: '🤝', color: 'bg-yellow-50' },
+  { id: 'sports', name: 'スポーツ・運動', icon: '⚽', color: 'bg-red-50' },
+];
+
+const ADOC_ITEMS = [
+  { id: 1, cat: 'selfcare', label: '入浴', icon: '🚿' },
+  { id: 2, cat: 'selfcare', label: '整容', icon: '🪞' },
+  { id: 3, cat: 'selfcare', label: '着替え', icon: '👕' },
+  { id: 4, cat: 'selfcare', label: '食事', icon: '🍱' },
+  { id: 5, cat: 'selfcare', label: 'トイレ', icon: '🚽' },
+  { id: 6, cat: 'iadl', label: '調理', icon: '🍳' },
+  { id: 7, cat: 'iadl', label: '掃除', icon: '🧹' },
+  { id: 8, cat: 'iadl', label: '買い物', icon: '🛒' },
+  { id: 9, cat: 'iadl', label: '洗濯', icon: '🧺' },
+  { id: 10, cat: 'iadl', label: '金銭管理', icon: '👛' },
+  { id: 11, cat: 'work', label: '事務作業', icon: '💻' },
+  { id: 12, cat: 'work', label: '通勤・通学', icon: '🚃' },
+  { id: 13, cat: 'leisure', label: 'ガーデニング', icon: '🌻' },
+  { id: 14, cat: 'leisure', label: '読書', icon: '📚' },
+  { id: 15, cat: 'leisure', label: '旅行', icon: '✈️' },
+  { id: 16, cat: 'social', label: '友人との交流', icon: '☕' },
+  { id: 17, cat: 'social', label: 'ボランティア', icon: '🙋' },
+  { id: 18, cat: 'sports', label: 'ウォーキング', icon: '👟' },
+  { id: 19, cat: 'sports', label: '水泳', icon: '🏊' },
+  { id: 20, cat: 'iadl', label: '薬の管理', icon: '💊' },
+];
+
+const OSA_COMPETENCE = [
+  { value: 1, label: '非常に困難', color: 'bg-red-100 text-red-700' },
+  { value: 2, label: '多少の困難', color: 'bg-orange-100 text-orange-700' },
+  { value: 3, label: 'うまくできている', color: 'bg-blue-100 text-blue-700' },
+  { value: 4, label: '非常にうまくできている', color: 'bg-green-100 text-green-700' },
+];
+
+const OSA_VALUE = [
+  { value: 1, label: '重要ではない', color: 'bg-gray-100 text-gray-700' },
+  { value: 2, label: '重要である', color: 'bg-indigo-100 text-indigo-700' },
+  { value: 3, label: '非常に重要', color: 'bg-purple-100 text-purple-700' },
+  { value: 4, label: '最も重要', color: 'bg-rose-100 text-rose-700' },
+];
+
+export default function App() {
+  const [step, setStep] = useState('intro'); // intro, select, osa, result
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [evaluations, setEvaluations] = useState({});
+  const [activeCategory, setActiveCategory] = useState('selfcare');
+
+  // 作業選択の切り替え
+  const toggleItem = (id) => {
+    setSelectedIds(prev => 
+      prev.includes(id) ? prev.filter(i => i !== id) : [...prev, id]
+    );
+  };
+
+  // OSA評価の更新
+  const updateEval = (itemId, field, value) => {
+    setEvaluations(prev => ({
+      ...prev,
+      [itemId]: {
+        ...prev[itemId],
+        [field]: value
+      }
+    }));
+  };
+
+  const selectedItems = useMemo(() => {
+    return ADOC_ITEMS.filter(item => selectedIds.includes(item.id));
+  }, [selectedIds]);
+
+  const canProceedToOsa = selectedIds.length > 0;
+  const canProceedToResult = selectedItems.every(item => 
+    evaluations[item.id]?.competence && evaluations[item.id]?.value
+  );
+
+  const copyToClipboard = () => {
+    const text = generateSummaryText();
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    document.body.appendChild(textArea);
+    textArea.select();
+    document.execCommand('copy');
+    document.body.removeChild(textArea);
+    // 簡易的な通知
+    const btn = document.getElementById('copy-btn');
+    const originalText = btn.innerText;
+    btn.innerText = 'コピーしました！';
+    setTimeout(() => btn.innerText = originalText, 2000);
+  };
+
+  const generateSummaryText = () => {
+    let text = "【作業選択意思決定支援(ADOC) & OSA 評価結果レポート】\n";
+    text += `実施日: ${new Date().toLocaleDateString()}\n\n`;
+    text += "■ 選択された作業と自己評価 (有能性 / 重要度)\n";
+    selectedItems.forEach(item => {
+      const comp = OSA_COMPETENCE.find(c => c.value === evaluations[item.id]?.competence)?.label || '-';
+      const val = OSA_VALUE.find(v => v.value === evaluations[item.id]?.value)?.label || '-';
+      text += `・${item.label}: 有能性[${comp}] / 重要度[${val}]\n`;
+    });
+    
+    text += "\n■ 優先介入項目（重要度が高く、有能性が低いもの）\n";
+    const priorities = selectedItems.filter(item => 
+      evaluations[item.id]?.value >= 3 && evaluations[item.id]?.competence <= 2
+    );
+    if (priorities.length > 0) {
+      priorities.forEach(p => text += `・${p.label}\n`);
+    } else {
+      text += "該当なし\n";
+    }
+    
+    return text;
+  };
+
+  // --- Screens ---
+
+  const IntroScreen = () => (
+    <div className="flex flex-col items-center justify-center p-8 text-center animate-fade-in">
+      <div className="bg-indigo-600 p-4 rounded-full mb-6">
+        <Activity size={48} className="text-white" />
+      </div>
+      <h1 className="text-3xl font-bold text-gray-800 mb-4">ADOC × OSA Hybrid</h1>
+      <p className="text-gray-600 mb-8 max-w-md">
+        イラストから「やりたい作業」を選び、それに対する「自分の力」と「大切さ」を評価して、リハビリの目標を一緒に考えましょう。
+      </p>
+      <button 
+        onClick={() => setStep('select')}
+        className="flex items-center gap-2 bg-indigo-600 text-white px-8 py-4 rounded-xl font-bold text-lg hover:bg-indigo-700 transition-all shadow-lg active:scale-95"
+      >
+        評価をはじめる <ArrowRightCircle size={24} />
+      </button>
+    </div>
+  );
+
+  const SelectScreen = () => (
+    <div className="flex flex-col h-full overflow-hidden">
+      <div className="p-4 border-b bg-white">
+        <h2 className="text-xl font-bold text-gray-800">ステップ 1: 作業を選ぶ</h2>
+        <p className="text-sm text-gray-500">気になる作業、できるようになりたい作業を選んでください（複数可）</p>
+      </div>
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* Category Sidebar */}
+        <div className="w-20 md:w-48 bg-gray-50 border-r flex flex-col">
+          {CATEGORIES.map(cat => (
+            <button
+              key={cat.id}
+              onClick={() => setActiveCategory(cat.id)}
+              className={`flex flex-col md:flex-row items-center gap-2 p-3 md:p-4 text-xs md:text-sm font-medium transition-colors ${activeCategory === cat.id ? 'bg-white text-indigo-600 border-r-4 border-indigo-600' : 'text-gray-500 hover:bg-gray-100'}`}
+            >
+              <span className="text-xl">{cat.icon}</span>
+              <span className="hidden md:block">{cat.name}</span>
+            </button>
+          ))}
+        </div>
+
+        {/* Item Grid */}
+        <div className="flex-1 overflow-y-auto p-4 bg-gray-100">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {ADOC_ITEMS.filter(i => i.cat === activeCategory).map(item => {
+              const isSelected = selectedIds.includes(item.id);
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => toggleItem(item.id)}
+                  className={`relative flex flex-col items-center justify-center p-6 rounded-2xl transition-all border-2 h-40 ${isSelected ? 'bg-indigo-50 border-indigo-500 shadow-md ring-2 ring-indigo-200' : 'bg-white border-transparent shadow-sm hover:border-gray-300'}`}
+                >
+                  <span className="text-4xl mb-3">{item.icon}</span>
+                  <span className={`text-sm font-bold ${isSelected ? 'text-indigo-700' : 'text-gray-700'}`}>{item.label}</span>
+                  {isSelected && (
+                    <div className="absolute top-2 right-2 text-indigo-600">
+                      <CheckCircle2 size={24} fill="currentColor" className="text-white" />
+                      <CheckCircle2 size={24} className="absolute top-0" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <div className="p-4 bg-white border-t flex justify-between items-center shadow-lg">
+        <div className="text-sm font-medium">選択中: <span className="text-indigo-600 text-lg">{selectedIds.length}</span> 項目</div>
+        <button
+          disabled={!canProceedToOsa}
+          onClick={() => setStep('osa')}
+          className={`flex items-center gap-2 px-6 py-3 rounded-xl font-bold transition-all ${canProceedToOsa ? 'bg-indigo-600 text-white shadow-md active:scale-95' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+        >
+          次へ進む <ChevronRight size={20} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const OsaScreen = () => (
+    <div className="flex flex-col h-full bg-gray-50 overflow-hidden">
+      <div className="p-4 border-b bg-white flex items-center justify-between">
+        <div>
+          <h2 className="text-xl font-bold text-gray-800">ステップ 2: 自己評価 (OSA)</h2>
+          <p className="text-sm text-gray-500">選んだ作業について「うまくできるか」「大切か」を教えてください</p>
+        </div>
+        <button onClick={() => setStep('select')} className="text-gray-500 hover:text-indigo-600 flex items-center gap-1">
+          <ChevronLeft size={18} /> 選び直す
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto p-4 md:p-6 space-y-8">
+        {selectedItems.map((item, idx) => (
+          <div key={item.id} className="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+            <div className="bg-gray-50 px-6 py-3 border-b flex items-center gap-3">
+              <span className="text-2xl">{item.icon}</span>
+              <h3 className="text-lg font-bold text-gray-800">{idx + 1}. {item.label}</h3>
+            </div>
+            
+            <div className="p-6 grid md:grid-cols-2 gap-8">
+              {/* 有能性評価 */}
+              <div>
+                <label className="flex items-center gap-2 text-sm font-bold text-gray-700 mb-4">
+                  <Activity size={18} className="text-blue-500" />
+                  今、どのくらいうまくできていますか？
+                </label>
+                <div className="grid grid-cols-1 gap-2">
+                  {OSA_COMPETENCE.map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => updateEval(item.id, 'competence', opt.value)}
+                      className={`px-4 py-3 rounded-lg text-left text-sm font-medium border-2 transition-all ${evaluations[item.id]?.competence === opt.value ? `border-blue-500 ${opt.color} shadow-sm ring-2 ring-blue-100` : 'border-gray-100 hover:border-gray-200 bg-white text-gray-600'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 価値評価 */}
+              <div>
+                <label className="flex items-center gap-2 text-sm font-bold text-gray-700 mb-4">
+                  <Star size={18} className="text-rose-500" />
+                  あなたにとって、どのくらい重要ですか？
+                </label>
+                <div className="grid grid-cols-1 gap-2">
+                  {OSA_VALUE.map(opt => (
+                    <button
+                      key={opt.value}
+                      onClick={() => updateEval(item.id, 'value', opt.value)}
+                      className={`px-4 py-3 rounded-lg text-left text-sm font-medium border-2 transition-all ${evaluations[item.id]?.value === opt.value ? `border-rose-500 ${opt.color} shadow-sm ring-2 ring-rose-100` : 'border-gray-100 hover:border-gray-200 bg-white text-gray-600'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="p-4 bg-white border-t flex justify-end shadow-lg">
+        <button
+          disabled={!canProceedToResult}
+          onClick={() => setStep('result')}
+          className={`flex items-center gap-2 px-8 py-3 rounded-xl font-bold transition-all ${canProceedToResult ? 'bg-indigo-600 text-white shadow-md active:scale-95' : 'bg-gray-200 text-gray-400 cursor-not-allowed'}`}
+        >
+          結果を見る <ChevronRight size={20} />
+        </button>
+      </div>
+    </div>
+  );
+
+  const ResultScreen = () => {
+    const priorities = selectedItems.filter(item => 
+      evaluations[item.id]?.value >= 3 && evaluations[item.id]?.competence <= 2
+    );
+
+    return (
+      <div className="flex flex-col h-full bg-white overflow-hidden">
+        <div className="p-4 border-b flex justify-between items-center bg-gray-50 print:hidden">
+          <h2 className="text-xl font-bold text-gray-800">評価結果レポート</h2>
+          <div className="flex gap-2">
+            <button
+              onClick={() => window.print()}
+              className="flex items-center gap-2 bg-gray-100 hover:bg-gray-200 text-gray-700 px-4 py-2 rounded-lg font-bold text-sm"
+            >
+              <Download size={18} /> 印刷/PDF
+            </button>
+            <button
+              id="copy-btn"
+              onClick={copyToClipboard}
+              className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg font-bold text-sm"
+            >
+              <ClipboardCheck size={18} /> テキストをコピー
+            </button>
+          </div>
+        </div>
+
+        <div id="print-area" className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto w-full">
+          {/* Header Report */}
+          <div className="border-b-4 border-indigo-600 pb-4 mb-8 flex justify-between items-end">
+            <div>
+              <h1 className="text-2xl font-black text-gray-900 mb-1">作業遂行自己評価レポート</h1>
+              <p className="text-gray-500 text-sm italic">Occupational Self Assessment x ADOC Report</p>
+            </div>
+            <div className="text-right text-sm font-medium text-gray-600">
+              実施日: {new Date().toLocaleDateString()}
+            </div>
+          </div>
+
+          {/* Priority Box */}
+          <div className="mb-8 p-6 bg-rose-50 border border-rose-200 rounded-2xl">
+            <h3 className="flex items-center gap-2 text-rose-700 font-bold mb-4">
+              <Star fill="currentColor" size={20} /> 最優先介入項目（ギャップの大きい項目）
+            </h3>
+            {priorities.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {priorities.map(p => (
+                  <div key={p.id} className="bg-white p-4 rounded-xl shadow-sm border border-rose-100 flex items-center gap-3">
+                    <span className="text-3xl">{p.icon}</span>
+                    <span className="font-bold text-gray-800">{p.label}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-gray-500 italic">特にギャップの大きい項目はありませんでした。</p>
+            )}
+            <p className="mt-4 text-xs text-rose-600">※本人にとって重要度が高く（3点以上）、現在うまくできていない（2点以下）と感じている項目です。</p>
+          </div>
+
+          {/* Detailed List */}
+          <h3 className="font-bold text-gray-800 mb-4 border-l-4 border-indigo-600 pl-3">詳細評価一覧</h3>
+          <div className="space-y-4 mb-12">
+            <div className="hidden md:grid grid-cols-4 gap-4 px-4 py-2 bg-gray-100 rounded-lg text-xs font-bold text-gray-600">
+              <div className="col-span-1">作業項目</div>
+              <div className="col-span-1">現在の力（有能性）</div>
+              <div className="col-span-1">重要度（価値）</div>
+              <div className="col-span-1 text-center">ギャップ</div>
+            </div>
+            {selectedItems.map(item => {
+              const comp = evaluations[item.id]?.competence;
+              const val = evaluations[item.id]?.value;
+              const gap = val - comp;
+              return (
+                <div key={item.id} className="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 border rounded-xl items-center hover:bg-gray-50 transition-colors">
+                  <div className="flex items-center gap-3 font-bold text-gray-800">
+                    <span className="text-2xl">{item.icon}</span>
+                    {item.label}
+                  </div>
+                  <div className="flex items-center md:block">
+                    <span className="md:hidden text-xs text-gray-400 mr-2">有能性:</span>
+                    <span className={`text-xs px-2 py-1 rounded-full font-bold ${OSA_COMPETENCE.find(c => c.value === comp)?.color}`}>
+                      {OSA_COMPETENCE.find(c => c.value === comp)?.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center md:block">
+                    <span className="md:hidden text-xs text-gray-400 mr-2">重要度:</span>
+                    <span className={`text-xs px-2 py-1 rounded-full font-bold ${OSA_VALUE.find(v => v.value === val)?.color}`}>
+                      {OSA_VALUE.find(v => v.value === val)?.label}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-center">
+                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-sm ${gap > 1 ? 'bg-rose-600 text-white' : 'bg-gray-100 text-gray-400'}`}>
+                      {gap > 0 ? `+${gap}` : gap}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Notes Section for therapists */}
+          <div className="border-2 border-dashed border-gray-200 p-6 rounded-2xl mb-8 print:hidden">
+            <h4 className="text-sm font-bold text-gray-500 mb-2">今後の支援プラン案（メモ欄）</h4>
+            <textarea 
+              className="w-full h-32 p-3 text-sm border-none focus:ring-0 resize-none placeholder-gray-300" 
+              placeholder="ここに具体的なリハビリ計画や、本人との合意内容を記入できます（データは保存されません）..."
+            ></textarea>
+          </div>
+
+          <button 
+            onClick={() => {
+              if (confirm('全てのデータをリセットして最初からやり直しますか？')) {
+                setSelectedIds([]);
+                setEvaluations({});
+                setStep('intro');
+              }
+            }}
+            className="flex items-center gap-2 text-gray-400 hover:text-rose-500 text-sm transition-colors print:hidden"
+          >
+            <RotateCcw size={16} /> データをリセットして戻る
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="min-h-screen bg-white text-gray-900 font-sans flex flex-col items-center justify-center">
+      <div className="w-full max-w-6xl h-[90vh] bg-white md:rounded-3xl shadow-2xl flex flex-col overflow-hidden relative">
+        {step === 'intro' && <IntroScreen />}
+        {step === 'select' && <SelectScreen />}
+        {step === 'osa' && <OsaScreen />}
+        {step === 'result' && <ResultScreen />}
+      </div>
+      
+      {/* Footer Branding */}
+      <div className="mt-4 text-gray-400 text-xs flex gap-4">
+        <span>ADOC x OSA Clinicial Support Tool</span>
+        <span>Version 1.0</span>
+      </div>
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        @keyframes fade-in {
+          from { opacity: 0; transform: translateY(10px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-in {
+          animation: fade-in 0.5s ease-out forwards;
+        }
+        @media print {
+          .print\\:hidden { display: none !important; }
+          #print-area { padding: 0 !important; max-width: 100% !important; }
+          body { background: white !important; }
+          .min-h-screen { min-height: auto !important; }
+          div[class*="shadow-"] { box-shadow: none !important; }
+          div[class*="rounded-"] { border-radius: 0 !important; }
+        }
+      `}} />
+    </div>
+  );
+}
